@@ -1,0 +1,19 @@
+name: build
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install platformio "esptool==4.8.1"
+      - run: pio run -e ips_st7789
+      - run: |
+          B=.pio/build/ips_st7789
+          BOOT=$(find ~/.platformio -name boot_app0.bin | head -n1)
+          python -m esptool --chip esp32s3 merge_bin -o merged.bin \
+            0x0 $B/bootloader.bin 0x8000 $B/partitions.bin \
+            0xe000 $BOOT 0x10000 $B/firmware.bin
+      - uses: actions/upload-artifact@v4
+        with: { name: firmware, path: merged.bin }
